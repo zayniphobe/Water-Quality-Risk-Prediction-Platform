@@ -1,0 +1,5 @@
+outs:
+- md5: 5648db81c10c96d12db8fdcee4493413
+  size: 420113
+  hash: md5
+  path: water_potability.csv
