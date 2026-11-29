@@ -32,6 +32,12 @@ release. To upload the pilot to a new DagsHub repository, run
 `dvc push -r dagshub --all-commits` on the member branch from the machine that
 built the snapshots.
 
+The hosted remote was verified from separate clean checkouts for both raw
+revisions and the processed feature file. Each downloaded file matched its
+local SHA256 fingerprint. On macOS, if Python reports a certificate chain
+error and the system certificate bundle trusts the connection, run the
+command with `SSL_CERT_FILE=/etc/ssl/cert.pem`.
+
 To resolve a conflicting pointer, agree which actual dataset belongs on the
 branch, pull that revision from DVC and use its pointer, or generate a new
 combined dataset and run `dvc add` again. Keep data hashes intact. Recheck
