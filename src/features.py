@@ -3,6 +3,7 @@ import hashlib
 import shutil
 from datetime import timedelta
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pandas as pd
 from feast import FeatureStore
@@ -63,9 +64,24 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("raw", type=Path)
     parser.add_argument("source", type=Path)
+    parser.add_argument("--demo", action="store_true")
     args = parser.parse_args()
     write_source(args.raw, args.source)
     print(f"wrote feature source to {args.source}")
+    if args.demo:
+        with TemporaryDirectory() as directory:
+            store = open_store(args.source, directory)
+            history = historical_features(store, args.source)
+            print(f"offline retrieval: {len(history)} samples")
+            as_of = SNAPSHOT + timedelta(seconds=1)
+            store.materialize(SNAPSHOT - timedelta(seconds=1), as_of)
+            row = history.dropna(subset=list(FEATURES)).iloc[0]
+            readings = online_sample(store, row["sample_id"], as_of)
+            print(f"online retrieval: sample {row['sample_id']}")
+            print(f"pH: {readings['ph']:.3f}, turbidity: {readings['Turbidity']:.3f}")
+            if not all(readings[name] == row[name] for name in FEATURES):
+                raise ValueError("offline and online feature values differ")
+            print("offline and online values agree for all nine measurements")
 
 
 if __name__ == "__main__":

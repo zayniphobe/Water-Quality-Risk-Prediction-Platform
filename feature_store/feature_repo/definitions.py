@@ -1,11 +1,11 @@
 from datetime import timedelta
 
-from feast import Entity, FeatureView, Field, FileSource
+from feast import Entity, FeatureView, Field, FileSource, ValueType
 from feast.types import Float64, UnixTimestamp
 
 from src.data import FEATURES
 
-sample = Entity(name="sample", join_keys=["sample_id"])
+sample = Entity(name="sample", join_keys=["sample_id"], value_type=ValueType.STRING)
 TTL = timedelta(days=1)
 
 

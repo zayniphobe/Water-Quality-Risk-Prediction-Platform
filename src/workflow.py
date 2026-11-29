@@ -2,25 +2,10 @@ import argparse
 import hashlib
 import shutil
 from pathlib import Path
-from urllib.parse import urlsplit
-from urllib.request import urlopen
 
-from src.data import fingerprint, load_samples
+from src.data import fingerprint
 from src.features import write_source
 from src.model import configuration, evaluate, git_version, package, split_dataset, tune
-
-
-def source_data(location, destination):
-    scheme = urlsplit(location).scheme
-    if scheme == "https":
-        with urlopen(location, timeout=30) as response, destination.open("wb") as stream:
-            shutil.copyfileobj(response, stream)
-    elif not scheme:
-        shutil.copyfile(location, destination)
-    else:
-        raise ValueError("source must be a mounted path or an https url")
-    load_samples(destination)
-    return fingerprint(destination)
 
 
 def provenance(source, commit, dataset_version):

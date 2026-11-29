@@ -4,6 +4,8 @@ import json
 import shutil
 import tempfile
 from pathlib import Path
+from urllib.parse import urlsplit
+from urllib.request import urlopen
 
 import numpy as np
 import pandas as pd
@@ -58,6 +60,19 @@ def ingest(source, destination):
         details["sha256"] = fingerprint(incoming)
         incoming.replace(destination)
     return details
+
+
+def source_data(location, destination):
+    scheme = urlsplit(location).scheme
+    if scheme == "https":
+        with urlopen(location, timeout=30) as response, destination.open("wb") as stream:
+            shutil.copyfileobj(response, stream)
+    elif not scheme:
+        shutil.copyfile(location, destination)
+    else:
+        raise ValueError("source must be a mounted path or an https url")
+    load_samples(destination)
+    return fingerprint(destination)
 
 
 def main():
