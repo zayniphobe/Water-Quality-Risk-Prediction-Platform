@@ -142,7 +142,7 @@ def tune(splits, output, config, provenance):
 
 
 def passes_gate(metrics, config):
-    return (
+    return bool(
         metrics["roc_auc"] >= config["minimum_roc_auc"]
         and metrics["risk_recall"] >= config["minimum_risk_recall"]
     )

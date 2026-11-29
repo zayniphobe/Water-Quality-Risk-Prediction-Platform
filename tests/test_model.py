@@ -26,7 +26,7 @@ def test_preprocessing_and_model_round_trip(tmp_path):
 )
 def test_evaluation_thresholds(auc, recall, eligible):
     config = {"minimum_roc_auc": 0.65, "minimum_risk_recall": 0.65}
-    assert passes_gate({"roc_auc": auc, "risk_recall": recall}, config) is eligible
+    assert passes_gate({"roc_auc": np.float64(auc), "risk_recall": np.float64(recall)}, config) is eligible
 
 
 def test_failed_candidate_cannot_be_packaged(tmp_path):
