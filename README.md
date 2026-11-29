@@ -62,3 +62,6 @@ To demonstrate Feast online retrieval, run
 See [dataset notes](docs/dataset.md) for the source and feature definitions,
 and [the training handoff](docs/training.md) for DagsHub, version recovery,
 Airflow and Kubeflow, and the serving contract.
+
+The [technical report](docs/Water%20Quality%20Risk%20Prediction%20Report.docx)
+contains diagrams, local evidence and the remaining demonstration steps.
