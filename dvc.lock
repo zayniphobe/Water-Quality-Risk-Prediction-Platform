@@ -1,0 +1,35 @@
+schema: '2.0'
+stages:
+  feature_source:
+    cmd: python -m src.features data/raw/water_potability.csv 
+      data/processed/offline.parquet
+    deps:
+    - path: data/raw/water_potability.csv
+      hash: md5
+      md5: a5eeae83d792e40da6c2f9e1eab945fc
+      size: 525187
+    - path: feature_store/feature_repo/definitions.py
+      hash: md5
+      md5: 67ff1d63455c055fe08fad232b5494ee
+      size: 740
+    - path: feature_store/feature_repo/feature_store.yaml
+      hash: md5
+      md5: 7781f6ff75995aeb45471cb8928d696c
+      size: 172
+    - path: requirements.txt
+      hash: md5
+      md5: b363433104579e51fc7caf1cce8fc428
+      size: 186
+    - path: src/data.py
+      hash: md5
+      md5: 0677c2e893f9a403e735e8c72247a8f3
+      size: 3077
+    - path: src/features.py
+      hash: md5
+      md5: b53435cc359917d218a8ac4061e80e33
+      size: 3647
+    outs:
+    - path: data/processed/offline.parquet
+      hash: md5
+      md5: d3c44b4afbc1a2e56efff466accdc9a0
+      size: 364197

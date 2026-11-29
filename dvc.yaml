@@ -1,0 +1,12 @@
+stages:
+  feature_source:
+    cmd: python -m src.features data/raw/water_potability.csv data/processed/offline.parquet
+    deps:
+      - data/raw/water_potability.csv
+      - src/data.py
+      - src/features.py
+      - feature_store/feature_repo/definitions.py
+      - feature_store/feature_repo/feature_store.yaml
+      - requirements.txt
+    outs:
+      - data/processed/offline.parquet
