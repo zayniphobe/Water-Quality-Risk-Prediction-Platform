@@ -2,4 +2,3 @@
     remote = dagshub
 ['remote "dagshub"']
     url = https://dagshub.com/zayniphobe/Water-Quality-Risk-Prediction-Platform.dvc
-    auth = basic
