@@ -1,0 +1,386 @@
+# PIPELINE DEFINITION
+# Name: water-quality-training
+# Inputs:
+#    code_version: str
+#    dvc_version: str
+#    mlflow_uri: str
+#    sha256: str
+#    source: str
+components:
+  comp-condition-2:
+    dag:
+      tasks:
+        package:
+          cachingOptions: {}
+          componentRef:
+            name: comp-package
+          inputs:
+            artifacts:
+              candidates:
+                componentInputArtifact: pipelinechannel--train-candidates
+              results:
+                componentInputArtifact: pipelinechannel--evaluate-results
+            parameters:
+              mlflow_uri:
+                componentInputParameter: pipelinechannel--mlflow_uri
+          taskInfo:
+            name: package
+    inputDefinitions:
+      artifacts:
+        pipelinechannel--evaluate-results:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+        pipelinechannel--train-candidates:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        pipelinechannel--evaluate-eligible:
+          parameterType: BOOLEAN
+        pipelinechannel--mlflow_uri:
+          parameterType: STRING
+  comp-condition-3:
+    dag:
+      tasks:
+        reject:
+          cachingOptions: {}
+          componentRef:
+            name: comp-reject
+          taskInfo:
+            name: reject
+    inputDefinitions:
+      parameters:
+        pipelinechannel--evaluate-eligible:
+          parameterType: BOOLEAN
+  comp-condition-branches-1:
+    dag:
+      tasks:
+        condition-2:
+          componentRef:
+            name: comp-condition-2
+          inputs:
+            artifacts:
+              pipelinechannel--evaluate-results:
+                componentInputArtifact: pipelinechannel--evaluate-results
+              pipelinechannel--train-candidates:
+                componentInputArtifact: pipelinechannel--train-candidates
+            parameters:
+              pipelinechannel--evaluate-eligible:
+                componentInputParameter: pipelinechannel--evaluate-eligible
+              pipelinechannel--mlflow_uri:
+                componentInputParameter: pipelinechannel--mlflow_uri
+          taskInfo:
+            name: condition-2
+          triggerPolicy:
+            condition: inputs.parameter_values['pipelinechannel--evaluate-eligible']
+              == true
+        condition-3:
+          componentRef:
+            name: comp-condition-3
+          inputs:
+            parameters:
+              pipelinechannel--evaluate-eligible:
+                componentInputParameter: pipelinechannel--evaluate-eligible
+          taskInfo:
+            name: condition-3
+          triggerPolicy:
+            condition: '!(inputs.parameter_values[''pipelinechannel--evaluate-eligible'']
+              == true)'
+    inputDefinitions:
+      artifacts:
+        pipelinechannel--evaluate-results:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+        pipelinechannel--train-candidates:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+      parameters:
+        pipelinechannel--evaluate-eligible:
+          parameterType: BOOLEAN
+        pipelinechannel--mlflow_uri:
+          parameterType: STRING
+  comp-evaluate:
+    executorLabel: exec-evaluate
+    inputDefinitions:
+      artifacts:
+        candidates:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+        splits:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        versions:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+      parameters:
+        mlflow_uri:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        results:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+      parameters:
+        eligible:
+          parameterType: BOOLEAN
+  comp-package:
+    executorLabel: exec-package
+    inputDefinitions:
+      artifacts:
+        candidates:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+        results:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+      parameters:
+        mlflow_uri:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        candidate:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+  comp-prepare:
+    executorLabel: exec-prepare
+    inputDefinitions:
+      parameters:
+        code_version:
+          parameterType: STRING
+        dvc_version:
+          parameterType: STRING
+        sha256:
+          parameterType: STRING
+        source:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        splits:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        versions:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+  comp-reject:
+    executorLabel: exec-reject
+  comp-train:
+    executorLabel: exec-train
+    inputDefinitions:
+      artifacts:
+        splits:
+          artifactType:
+            schemaTitle: system.Dataset
+            schemaVersion: 0.0.1
+        versions:
+          artifactType:
+            schemaTitle: system.Artifact
+            schemaVersion: 0.0.1
+      parameters:
+        mlflow_uri:
+          parameterType: STRING
+    outputDefinitions:
+      artifacts:
+        candidates:
+          artifactType:
+            schemaTitle: system.Model
+            schemaVersion: 0.0.1
+deploymentSpec:
+  executors:
+    exec-evaluate:
+      container:
+        args:
+        - evaluate
+        - '{{$.inputs.parameters[''mlflow_uri'']}}'
+        - '{{$.inputs.artifacts[''splits''].path}}'
+        - '{{$.inputs.artifacts[''versions''].path}}'
+        - '{{$.inputs.artifacts[''candidates''].path}}'
+        - '{{$.outputs.artifacts[''results''].path}}'
+        - '{{$.outputs.parameters[''eligible''].output_file}}'
+        command:
+        - python
+        - -m
+        - pipelines.kubeflow.steps
+        image: water-training:local
+    exec-package:
+      container:
+        args:
+        - package
+        - '{{$.inputs.parameters[''mlflow_uri'']}}'
+        - '{{$.inputs.artifacts[''candidates''].path}}'
+        - '{{$.inputs.artifacts[''results''].path}}'
+        - '{{$.outputs.artifacts[''candidate''].path}}'
+        command:
+        - python
+        - -m
+        - pipelines.kubeflow.steps
+        image: water-training:local
+    exec-prepare:
+      container:
+        args:
+        - prepare
+        - '{{$.inputs.parameters[''source'']}}'
+        - '{{$.inputs.parameters[''sha256'']}}'
+        - '{{$.inputs.parameters[''code_version'']}}'
+        - '{{$.inputs.parameters[''dvc_version'']}}'
+        - '{{$.outputs.artifacts[''splits''].path}}'
+        - '{{$.outputs.artifacts[''versions''].path}}'
+        command:
+        - python
+        - -m
+        - pipelines.kubeflow.steps
+        image: water-training:local
+    exec-reject:
+      container:
+        args:
+        - raise SystemExit('candidate failed the evaluation gate')
+        command:
+        - python
+        - -c
+        image: water-training:local
+    exec-train:
+      container:
+        args:
+        - train
+        - '{{$.inputs.parameters[''mlflow_uri'']}}'
+        - '{{$.inputs.artifacts[''splits''].path}}'
+        - '{{$.inputs.artifacts[''versions''].path}}'
+        - '{{$.outputs.artifacts[''candidates''].path}}'
+        command:
+        - python
+        - -m
+        - pipelines.kubeflow.steps
+        image: water-training:local
+pipelineInfo:
+  name: water-quality-training
+root:
+  dag:
+    tasks:
+      condition-branches-1:
+        componentRef:
+          name: comp-condition-branches-1
+        dependentTasks:
+        - evaluate
+        - train
+        inputs:
+          artifacts:
+            pipelinechannel--evaluate-results:
+              taskOutputArtifact:
+                outputArtifactKey: results
+                producerTask: evaluate
+            pipelinechannel--train-candidates:
+              taskOutputArtifact:
+                outputArtifactKey: candidates
+                producerTask: train
+          parameters:
+            pipelinechannel--evaluate-eligible:
+              taskOutputParameter:
+                outputParameterKey: eligible
+                producerTask: evaluate
+            pipelinechannel--mlflow_uri:
+              componentInputParameter: mlflow_uri
+        taskInfo:
+          name: condition-branches-1
+      evaluate:
+        cachingOptions: {}
+        componentRef:
+          name: comp-evaluate
+        dependentTasks:
+        - prepare
+        - train
+        inputs:
+          artifacts:
+            candidates:
+              taskOutputArtifact:
+                outputArtifactKey: candidates
+                producerTask: train
+            splits:
+              taskOutputArtifact:
+                outputArtifactKey: splits
+                producerTask: prepare
+            versions:
+              taskOutputArtifact:
+                outputArtifactKey: versions
+                producerTask: prepare
+          parameters:
+            mlflow_uri:
+              componentInputParameter: mlflow_uri
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: evaluate
+      prepare:
+        cachingOptions: {}
+        componentRef:
+          name: comp-prepare
+        inputs:
+          parameters:
+            code_version:
+              componentInputParameter: code_version
+            dvc_version:
+              componentInputParameter: dvc_version
+            sha256:
+              componentInputParameter: sha256
+            source:
+              componentInputParameter: source
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: prepare
+      train:
+        cachingOptions: {}
+        componentRef:
+          name: comp-train
+        dependentTasks:
+        - prepare
+        inputs:
+          artifacts:
+            splits:
+              taskOutputArtifact:
+                outputArtifactKey: splits
+                producerTask: prepare
+            versions:
+              taskOutputArtifact:
+                outputArtifactKey: versions
+                producerTask: prepare
+          parameters:
+            mlflow_uri:
+              componentInputParameter: mlflow_uri
+        retryPolicy:
+          backoffDuration: 0s
+          backoffFactor: 2.0
+          backoffMaxDuration: 3600s
+          maxRetryCount: 1
+        taskInfo:
+          name: train
+  inputDefinitions:
+    parameters:
+      code_version:
+        parameterType: STRING
+      dvc_version:
+        parameterType: STRING
+      mlflow_uri:
+        parameterType: STRING
+      sha256:
+        parameterType: STRING
+      source:
+        parameterType: STRING
+schemaVersion: 2.1.0
+sdkVersion: kfp-2.13.0
