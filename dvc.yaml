@@ -8,5 +8,6 @@ stages:
       - feature_store/feature_repo/definitions.py
       - feature_store/feature_repo/feature_store.yaml
       - requirements.txt
+      - requirements_training.txt
     outs:
       - data/processed/offline.parquet
