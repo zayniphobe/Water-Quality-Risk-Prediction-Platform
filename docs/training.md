@@ -61,6 +61,12 @@ with a persistent SQLite file and served artifacts for the local demonstration.
 For a shared environment, use a durable database, an artifact bucket and
 private access. Keep credentials in the cluster or an identity provider.
 
+For the training image build alone, plan for 10 GiB free on the volume that
+holds Docker data. For a fresh local cluster with standalone Kubeflow
+Pipelines and MLflow, plan for 20 to 25 GiB free. These are estimates for
+pulled images, build layers and artifacts. On Docker Desktop, check host
+free space and the disk usage limit under Settings, Resources, Advanced.
+
 Build and import the training image in the Kubernetes cluster that runs
 Kubeflow. This example uses a kind cluster called `kubeflow`.
 
