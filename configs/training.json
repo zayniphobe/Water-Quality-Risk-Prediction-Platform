@@ -1,0 +1,10 @@
+{
+  "seed": 42,
+  "minimum_roc_auc": 0.65,
+  "minimum_risk_recall": 0.65,
+  "risk_threshold": 0.5,
+  "models": {
+    "logistic_regression": {"classifier__C": [0.1, 1.0, 10.0]},
+    "random_forest": {"classifier__max_depth": [6, 12, null], "classifier__min_samples_leaf": [2, 5]}
+  }
+}
