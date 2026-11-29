@@ -128,7 +128,7 @@ includes the learned imputer and the fitted classifier.
 
 A reviewer must compare the candidate with the currently deployed version
 on the same evaluation set, check the gate and record approval in the
-registry. Member 2 builds the serving image for the approved version,
+registry. Anas Waheed (23L-2610), Member 2, builds the serving image for the approved version,
 publishes it via CI and keeps the earlier image digest for rollback.
 The API should record the model version and operational metrics while
 keeping measurement payloads out of routine logs. New lab outcomes can

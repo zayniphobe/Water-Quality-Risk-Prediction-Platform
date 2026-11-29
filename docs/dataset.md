@@ -19,7 +19,7 @@ The model uses the unsuitable class as its positive class.
 | Turbidity | turbidity in NTU |
 
 All nine features are stored as floating point numbers. The data owner is
-Member 1. The dataset has no sample identifier or sampling time. We hash the
+Zayan Mehmood (23L-2628), Member 1. The dataset has no sample identifier or sampling time. We hash the
 measurement tuple for a stable entity key and use a fixed reference date for
 the demonstration. It does not represent when the water was collected.
 We test retrieval one second after the snapshot with a one day freshness
