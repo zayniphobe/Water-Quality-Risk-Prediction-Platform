@@ -1,0 +1,142 @@
+# Kubernetes demonstration on minikube (2026-12-06T09:29:44Z)
+
+$ kubectl version
+Client Version: v1.36.1
+Kustomize Version: v5.8.1
+Server Version: v1.37.0
+
+$ kubectl -n water get deployment,replicaset,service,endpoints -o wide
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                        READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS   IMAGES            SELECTOR
+deployment.apps/water-api   2/2     2            2           4m56s   api          water-api:local   app=water-api
+
+NAME                                   DESIRED   CURRENT   READY   AGE     CONTAINERS   IMAGES            SELECTOR
+replicaset.apps/water-api-785759b54d   0         0         0       4m56s   api          water-api:local   app=water-api,pod-template-hash=785759b54d
+replicaset.apps/water-api-7bdb5b7d4    2         2         2       93s     api          water-api:local   app=water-api,pod-template-hash=7bdb5b7d4
+
+NAME                TYPE        CLUSTER-IP    EXTERNAL-IP   PORT(S)   AGE     SELECTOR
+service/water-api   ClusterIP   10.99.1.106   <none>        80/TCP    4m56s   app=water-api
+
+NAME                  ENDPOINTS                           AGE
+endpoints/water-api   10.244.0.16:8000,10.244.0.17:8000   4m56s
+
+## Probes as configured on a running pod
+    Image:          water-api:local
+    Ready:          True
+    Restart Count:  0
+    Liveness:   http-get http://:http/health delay=0s timeout=3s period=15s #success=1 #failure=3
+    Readiness:  http-get http://:http/health delay=0s timeout=3s period=5s #success=1 #failure=2
+
+## Load balancing: 60 requests through the Service DNS name, from a pod inside the cluster
+water-api-7bdb5b7d4-hcn5r predict 200 count = 0
+water-api-7bdb5b7d4-pcvg8 predict 200 count = 0
+
+$ kubectl -n water run lb-client --image=water-api:local --image-pull-policy=Never --restart=Never --rm -i --quiet --command -- python -c 
+import json, urllib.request
+body = json.dumps({'ph': 7.1, 'Hardness': 204.9, 'Solids': 20791.3, 'Chloramines': 7.3, 'Sulfate': 368.5, 'Conductivity': 564.3, 'Organic_carbon': 10.4, 'Trihalomethanes': 87.0, 'Turbidity': 2.96}).encode()
+codes = {}
+for _ in range(60):
+    req = urllib.request.Request('http://water-api.water.svc.cluster.local/predict', data=body, headers={'Content-Type': 'application/json'})
+    with urllib.request.urlopen(req) as r:
+        codes[r.status] = codes.get(r.status, 0) + 1
+print('responses by status:', codes)
+responses by status: {200: 60}
+
+Per-pod prediction counters after the run (kube-proxy spreads connections across endpoints):
+water-api-7bdb5b7d4-hcn5r predict 200 count = 33.0
+water-api-7bdb5b7d4-pcvg8 predict 200 count = 27.0
+
+## Failure 1: kill the server process inside one container (kubelet restarts the container)
+$ kubectl -n water exec water-api-7bdb5b7d4-hcn5r -- sh -c kill 1
+
+$ kubectl -n water get pods -l app=water-api
+NAME                        READY   STATUS    RESTARTS      AGE
+water-api-7bdb5b7d4-hcn5r   0/1     Running   1 (19s ago)   96s
+water-api-7bdb5b7d4-pcvg8   1/1     Running   0             2m7s
+
+    Last State:     Terminated
+      Reason:       Completed
+      Exit Code:    0
+    Restart Count:  1
+  Type     Reason     Age                From     Message
+
+## Failure 2: delete a whole pod (the ReplicaSet creates a replacement)
+$ kubectl -n water delete pod water-api-7bdb5b7d4-pcvg8 --wait=false
+pod "water-api-7bdb5b7d4-pcvg8" deleted from water namespace
+
+$ kubectl -n water get pods -l app=water-api
+NAME                        READY   STATUS    RESTARTS      AGE
+water-api-7bdb5b7d4-9bddb   0/1     Running   0             3s
+water-api-7bdb5b7d4-hcn5r   0/1     Running   1 (24s ago)   101s
+
+$ kubectl -n water rollout status deployment/water-api --timeout=120s
+Waiting for deployment "water-api" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "water-api" rollout to finish: 1 of 2 updated replicas are available...
+deployment "water-api" successfully rolled out
+
+$ kubectl -n water get pods -l app=water-api
+NAME                        READY   STATUS    RESTARTS      AGE
+water-api-7bdb5b7d4-9bddb   1/1     Running   0             25s
+water-api-7bdb5b7d4-hcn5r   1/1     Running   1 (46s ago)   2m3s
+
+## Scaling out to 3 replicas and back to 2
+$ kubectl -n water scale deployment/water-api --replicas=3
+deployment.apps/water-api scaled
+
+$ kubectl -n water rollout status deployment/water-api --timeout=120s
+Waiting for deployment "water-api" rollout to finish: 2 of 3 updated replicas are available...
+deployment "water-api" successfully rolled out
+
+$ kubectl -n water get pods -l app=water-api
+NAME                        READY   STATUS    RESTARTS      AGE
+water-api-7bdb5b7d4-2vlgc   1/1     Running   0             26s
+water-api-7bdb5b7d4-9bddb   1/1     Running   0             52s
+water-api-7bdb5b7d4-hcn5r   1/1     Running   1 (73s ago)   2m30s
+
+$ kubectl -n water get endpoints water-api
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME        ENDPOINTS                                            AGE
+water-api   10.244.0.17:8000,10.244.0.19:8000,10.244.0.20:8000   6m25s
+
+$ kubectl -n water scale deployment/water-api --replicas=2
+deployment.apps/water-api scaled
+
+$ kubectl -n water get pods -l app=water-api
+NAME                        READY   STATUS    RESTARTS      AGE
+water-api-7bdb5b7d4-9bddb   1/1     Running   0             68s
+water-api-7bdb5b7d4-hcn5r   1/1     Running   1 (89s ago)   2m46s
+
+## Recent events
+99s         Normal    Started             pod/lb-client                    Container started
+99s         Normal    Scheduled           pod/lb-client                    Successfully assigned water/lb-client to minikube
+90s         Warning   Unhealthy           pod/water-api-7bdb5b7d4-hcn5r    Readiness probe failed: Get "http://10.244.0.17:8000/health": dial tcp 10.244.0.17:8000: connect: connection refused
+89s         Normal    Started             pod/water-api-7bdb5b7d4-hcn5r    Container started
+89s         Normal    Pulled              pod/water-api-7bdb5b7d4-hcn5r    Container image "water-api:local" already present on machine and can be accessed by the pod
+89s         Normal    Created             pod/water-api-7bdb5b7d4-hcn5r    Container created
+87s         Warning   Unhealthy           pod/water-api-7bdb5b7d4-hcn5r    Startup probe failed: Get "http://10.244.0.17:8000/health": dial tcp 10.244.0.17:8000: connect: connection refused
+69s         Normal    Killing             pod/water-api-7bdb5b7d4-pcvg8    Stopping container api
+69s         Normal    SuccessfulCreate    replicaset/water-api-7bdb5b7d4   Created pod: water-api-7bdb5b7d4-9bddb
+69s         Normal    Scheduled           pod/water-api-7bdb5b7d4-9bddb    Successfully assigned water/water-api-7bdb5b7d4-9bddb to minikube
+69s         Normal    Pulled              pod/water-api-7bdb5b7d4-9bddb    Container image "water-api:local" already present on machine and can be accessed by the pod
+69s         Normal    Created             pod/water-api-7bdb5b7d4-9bddb    Container created
+68s         Normal    Started             pod/water-api-7bdb5b7d4-9bddb    Container started
+64s         Warning   Unhealthy           pod/water-api-7bdb5b7d4-hcn5r    Startup probe failed: Get "http://10.244.0.17:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+46s         Warning   Unhealthy           pod/water-api-7bdb5b7d4-9bddb    Startup probe failed: Get "http://10.244.0.19:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+43s         Normal    Started             pod/water-api-7bdb5b7d4-2vlgc    Container started
+43s         Normal    Created             pod/water-api-7bdb5b7d4-2vlgc    Container created
+43s         Normal    Pulled              pod/water-api-7bdb5b7d4-2vlgc    Container image "water-api:local" already present on machine and can be accessed by the pod
+43s         Normal    Scheduled           pod/water-api-7bdb5b7d4-2vlgc    Successfully assigned water/water-api-7bdb5b7d4-2vlgc to minikube
+43s         Normal    SuccessfulCreate    replicaset/water-api-7bdb5b7d4   Created pod: water-api-7bdb5b7d4-2vlgc
+43s         Normal    ScalingReplicaSet   deployment/water-api             Scaled up replica set water-api-7bdb5b7d4 from 2 to 3
+20s         Warning   Unhealthy           pod/water-api-7bdb5b7d4-2vlgc    Startup probe failed: Get "http://10.244.0.20:8000/health": context deadline exceeded (Client.Timeout exceeded while awaiting headers)
+16s         Normal    Killing             pod/water-api-7bdb5b7d4-2vlgc    Stopping container api
+16s         Normal    SuccessfulDelete    replicaset/water-api-7bdb5b7d4   Deleted pod: water-api-7bdb5b7d4-2vlgc
+16s         Normal    ScalingReplicaSet   deployment/water-api             Scaled down replica set water-api-7bdb5b7d4 from 3 to 2
+
+## Startup probe on the current pods
+Name:             water-api-7bdb5b7d4-9bddb
+    Restart Count:  0
+    Startup:    http-get http://:http/health delay=0s timeout=3s period=5s #success=1 #failure=24
+Name:             water-api-7bdb5b7d4-hcn5r
+    Restart Count:  1
+    Startup:    http-get http://:http/health delay=0s timeout=3s period=5s #success=1 #failure=24

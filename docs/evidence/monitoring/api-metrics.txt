@@ -1,0 +1,69 @@
+# HELP water_api_requests_total API responses by endpoint and status
+# TYPE water_api_requests_total counter
+water_api_requests_total{endpoint="health",status="200"} 20.0
+water_api_requests_total{endpoint="metrics",status="200"} 39.0
+water_api_requests_total{endpoint="predict",status="200"} 1036.0
+water_api_requests_total{endpoint="predict",status="400"} 624.0
+# HELP water_api_requests_created API responses by endpoint and status
+# TYPE water_api_requests_created gauge
+water_api_requests_created{endpoint="health",status="200"} 1.7965489753710983e+09
+water_api_requests_created{endpoint="metrics",status="200"} 1.7965489753768058e+09
+water_api_requests_created{endpoint="predict",status="200"} 1.796549020502826e+09
+water_api_requests_created{endpoint="predict",status="400"} 1.7965491502355604e+09
+# HELP water_prediction_latency_seconds Time to score one prediction
+# TYPE water_prediction_latency_seconds histogram
+water_prediction_latency_seconds_bucket{le="0.005"} 624.0
+water_prediction_latency_seconds_bucket{le="0.01"} 624.0
+water_prediction_latency_seconds_bucket{le="0.025"} 728.0
+water_prediction_latency_seconds_bucket{le="0.05"} 1048.0
+water_prediction_latency_seconds_bucket{le="0.075"} 1303.0
+water_prediction_latency_seconds_bucket{le="0.1"} 1538.0
+water_prediction_latency_seconds_bucket{le="0.25"} 1659.0
+water_prediction_latency_seconds_bucket{le="0.5"} 1660.0
+water_prediction_latency_seconds_bucket{le="0.75"} 1660.0
+water_prediction_latency_seconds_bucket{le="1.0"} 1660.0
+water_prediction_latency_seconds_bucket{le="2.5"} 1660.0
+water_prediction_latency_seconds_bucket{le="5.0"} 1660.0
+water_prediction_latency_seconds_bucket{le="7.5"} 1660.0
+water_prediction_latency_seconds_bucket{le="10.0"} 1660.0
+water_prediction_latency_seconds_bucket{le="+Inf"} 1660.0
+water_prediction_latency_seconds_count 1660.0
+water_prediction_latency_seconds_sum 65.00453814600155
+# HELP water_prediction_latency_seconds_created Time to score one prediction
+# TYPE water_prediction_latency_seconds_created gauge
+water_prediction_latency_seconds_created 1.796548975349252e+09
+# HELP water_invalid_requests_total Prediction requests that failed input validation
+# TYPE water_invalid_requests_total counter
+water_invalid_requests_total{reason="missing"} 624.0
+# HELP water_invalid_requests_created Prediction requests that failed input validation
+# TYPE water_invalid_requests_created gauge
+water_invalid_requests_created{reason="missing"} 1.7965491502355263e+09
+# HELP water_predictions_total Scored predictions by flag and model version
+# TYPE water_predictions_total counter
+water_predictions_total{model_version="1",risk_flag="true"} 714.0
+water_predictions_total{model_version="1",risk_flag="false"} 322.0
+# HELP water_predictions_created Scored predictions by flag and model version
+# TYPE water_predictions_created gauge
+water_predictions_created{model_version="1",risk_flag="true"} 1.7965490205026896e+09
+water_predictions_created{model_version="1",risk_flag="false"} 1.796549020803775e+09
+# HELP water_model_info Model currently loaded by this process
+# TYPE water_model_info gauge
+water_model_info{approval_status="approved",model_name="water_quality_risk",model_version="1"} 1.0
+# HELP process_virtual_memory_bytes Virtual memory size in bytes.
+# TYPE process_virtual_memory_bytes gauge
+process_virtual_memory_bytes 9.46118656e+08
+# HELP process_resident_memory_bytes Resident memory size in bytes.
+# TYPE process_resident_memory_bytes gauge
+process_resident_memory_bytes 1.92872448e+08
+# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.
+# TYPE process_start_time_seconds gauge
+process_start_time_seconds 1.79654895329e+09
+# HELP process_cpu_seconds_total Total user and system CPU time spent in seconds.
+# TYPE process_cpu_seconds_total counter
+process_cpu_seconds_total 90.53999999999999
+# HELP process_open_fds Number of open file descriptors.
+# TYPE process_open_fds gauge
+process_open_fds 11.0
+# HELP process_max_fds Maximum number of open file descriptors.
+# TYPE process_max_fds gauge
+process_max_fds 1.048576e+06

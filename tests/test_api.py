@@ -123,6 +123,23 @@ def test_metrics_count_the_prediction(client):
     text = metrics.get_data(as_text=True)
     assert 'water_api_requests_total{endpoint="predict",status="200"}' in text
     assert "water_prediction_latency_seconds" in text
+    assert 'model_version="test"' in text
+    assert "water_predictions_total{" in text
+
+
+def test_metrics_record_the_loaded_model_and_rejections(client):
+    client.post("/predict", json=sample_body(Hardness="high"))
+    client.post("/predict", json=sample_body(note=1))
+    client.post("/predict", json=["not", "an", "object"])
+    text = client.get("/metrics").get_data(as_text=True)
+    assert (
+        'water_model_info{approval_status="pending_review",model_name="water_quality_risk",'
+        'model_version="test"} 1.0'
+    ) in text
+    assert 'water_invalid_requests_total{reason="invalid"} 1.0' in text
+    assert 'water_invalid_requests_total{reason="unexpected"} 1.0' in text
+    assert 'water_invalid_requests_total{reason="body"} 1.0' in text
+    assert "note" not in text
 
 
 def test_logs_keep_the_measurements_out(client, caplog):
@@ -148,5 +165,5 @@ def test_saved_candidate_serves_a_real_row():
     response = client.post("/predict", json={name: float(row[name]) for name in FEATURES})
     assert response.status_code == 200
     body = response.get_json()
-    assert body["model_version"] == 2
+    assert body["model_version"] == json.loads(info_path.read_text())["model_version"]
     assert 0 <= body["risk_score"] <= 1

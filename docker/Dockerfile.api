@@ -6,7 +6,13 @@ RUN pip install --no-cache-dir --no-compile -r requirements_serving.txt
 COPY src src
 COPY serving serving
 COPY configs configs
+# model/ holds model.joblib and model_info.json. Fill it before building with
+# `python -m src.registry export <version> --output model` (an approved
+# registry version) or `python -m scripts.smoke_model model` (CI only).
+COPY model /models
 ENV WATER_MODEL_PATH=/models/model.joblib WATER_MODEL_INFO=/models/model_info.json
 EXPOSE 8000
 USER nobody
-CMD ["gunicorn", "-b", "0.0.0.0:8000", "--workers", "1", "src.api:create_app()"]
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "--workers", "1", "--access-logfile", "-", "src.api:create_app()"]

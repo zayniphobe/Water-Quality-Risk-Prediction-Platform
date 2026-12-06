@@ -1,0 +1,4 @@
+{"sent": 405, "by_status": {"200": 405}}
+{"sent": 1255, "by_status": {"200": 631, "400": 624}}
+
+{"phase": "recovery", "sent": 918, "by_status": {"200": 918}}

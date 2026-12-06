@@ -1,0 +1,34 @@
+{
+    "status": "success",
+    "data": {
+        "activeTargets": [
+            {
+                "discoveredLabels": {
+                    "__address__": "api:8000",
+                    "__metrics_path__": "/metrics",
+                    "__scheme__": "http",
+                    "__scrape_interval__": "15s",
+                    "__scrape_timeout__": "10s",
+                    "job": "water-api"
+                },
+                "labels": {
+                    "instance": "api:8000",
+                    "job": "water-api"
+                },
+                "scrapePool": "water-api",
+                "scrapeUrl": "http://api:8000/metrics",
+                "globalUrl": "http://api:8000/metrics",
+                "lastError": "",
+                "lastScrape": "2026-12-06T09:32:00.613537803Z",
+                "lastScrapeDuration": 0.005100199,
+                "health": "up",
+                "scrapeInterval": "15s",
+                "scrapeTimeout": "10s"
+            }
+        ],
+        "droppedTargets": [],
+        "droppedTargetCounts": {
+            "water-api": 0
+        }
+    }
+}

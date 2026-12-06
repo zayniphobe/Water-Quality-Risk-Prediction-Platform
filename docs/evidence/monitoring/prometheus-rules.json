@@ -1,0 +1,86 @@
+{
+    "status": "success",
+    "data": {
+        "groups": [
+            {
+                "name": "water-api",
+                "file": "/etc/prometheus/alerts.yml",
+                "rules": [
+                    {
+                        "state": "firing",
+                        "name": "WaterApiErrorRate",
+                        "query": "(sum(rate(water_api_requests_total{endpoint=\"predict\",status=~\"4..|5..\"}[5m])) / clamp_min(sum(rate(water_api_requests_total{endpoint=\"predict\"}[5m])), 0.001)) > 0.2",
+                        "duration": 120,
+                        "keepFiringFor": 0,
+                        "labels": {
+                            "severity": "warning"
+                        },
+                        "annotations": {
+                            "description": "Check water_invalid_requests_total by reason. Many \"missing\" or \"invalid\" rejections point at an upstream data-quality change: run the drift check on the latest batch before retraining. 5xx errors point at the service: check the container log and model version.",
+                            "summary": "More than 20 percent of prediction requests are failing"
+                        },
+                        "alerts": [
+                            {
+                                "labels": {
+                                    "alertname": "WaterApiErrorRate",
+                                    "severity": "warning"
+                                },
+                                "annotations": {
+                                    "description": "Check water_invalid_requests_total by reason. Many \"missing\" or \"invalid\" rejections point at an upstream data-quality change: run the drift check on the latest batch before retraining. 5xx errors point at the service: check the container log and model version.",
+                                    "summary": "More than 20 percent of prediction requests are failing"
+                                },
+                                "state": "firing",
+                                "activeAt": "2026-12-06T09:27:10.08808803Z",
+                                "value": "5.021758050478677e-01"
+                            }
+                        ],
+                        "health": "ok",
+                        "evaluationTime": 0.001486,
+                        "lastEvaluation": "2026-12-06T09:31:10.093465971Z",
+                        "type": "alerting"
+                    },
+                    {
+                        "state": "inactive",
+                        "name": "WaterPredictionLatency",
+                        "query": "histogram_quantile(0.95, sum by (le) (rate(water_prediction_latency_seconds_bucket[5m]))) > 1",
+                        "duration": 300,
+                        "keepFiringFor": 0,
+                        "labels": {
+                            "severity": "warning"
+                        },
+                        "annotations": {
+                            "summary": "Prediction p95 latency is above one second"
+                        },
+                        "alerts": [],
+                        "health": "ok",
+                        "evaluationTime": 0.0006822,
+                        "lastEvaluation": "2026-12-06T09:31:10.094973271Z",
+                        "type": "alerting"
+                    },
+                    {
+                        "state": "inactive",
+                        "name": "WaterApiDown",
+                        "query": "up{job=\"water-api\"} == 0",
+                        "duration": 60,
+                        "keepFiringFor": 0,
+                        "labels": {
+                            "severity": "critical"
+                        },
+                        "annotations": {
+                            "summary": "Prometheus cannot scrape the water API"
+                        },
+                        "alerts": [],
+                        "health": "ok",
+                        "evaluationTime": 0.0002631,
+                        "lastEvaluation": "2026-12-06T09:31:10.095662471Z",
+                        "type": "alerting"
+                    }
+                ],
+                "interval": 60,
+                "limit": 0,
+                "evaluationTime": 0.0024896,
+                "lastEvaluation": "2026-12-06T09:31:10.093439871Z"
+            }
+        ]
+    }
+}

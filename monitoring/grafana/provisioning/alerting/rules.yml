@@ -1,0 +1,47 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: water-api
+    folder: Water quality
+    interval: 1m
+    rules:
+      - uid: water-api-error-rate
+        title: Water API prediction error rate above 20%
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              instant: true
+              expr: >-
+                sum(rate(water_api_requests_total{endpoint="predict",status=~"4..|5.."}[5m]))
+                / clamp_min(sum(rate(water_api_requests_total{endpoint="predict"}[5m])), 0.001)
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: reduce
+              expression: A
+              reducer: last
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              refId: C
+              type: threshold
+              expression: B
+              conditions:
+                - evaluator:
+                    type: gt
+                    params: [0.2]
+        for: 2m
+        noDataState: OK
+        execErrState: Error
+        labels:
+          severity: warning
+        annotations:
+          summary: More than 20 percent of prediction requests are failing
+          runbook: See monitoring/README.md, "Investigating an alert".

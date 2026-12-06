@@ -1,19 +1,25 @@
 groups:
   - name: water-api
     rules:
+      # Share of prediction requests that fail. Health checks and scrapes are
+      # left out so they cannot dilute the ratio.
       - alert: WaterApiErrorRate
         expr: |
           (
-            sum(rate(water_api_requests_total{status=~"4..|5.."}[5m]))
+            sum(rate(water_api_requests_total{endpoint="predict",status=~"4..|5.."}[5m]))
             /
-            clamp_min(sum(rate(water_api_requests_total[5m])), 0.001)
+            clamp_min(sum(rate(water_api_requests_total{endpoint="predict"}[5m])), 0.001)
           ) > 0.2
-        for: 5m
+        for: 2m
         labels:
           severity: warning
         annotations:
-          summary: More than 20 percent of API responses are errors
-          description: Check the model version in the API log, then the latest drift report, before retraining.
+          summary: More than 20 percent of prediction requests are failing
+          description: >-
+            Check water_invalid_requests_total by reason. Many "missing" or
+            "invalid" rejections point at an upstream data-quality change: run
+            the drift check on the latest batch before retraining. 5xx errors
+            point at the service: check the container log and model version.
       - alert: WaterPredictionLatency
         expr: |
           histogram_quantile(
@@ -25,3 +31,10 @@ groups:
           severity: warning
         annotations:
           summary: Prediction p95 latency is above one second
+      - alert: WaterApiDown
+        expr: up{job="water-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Prometheus cannot scrape the water API

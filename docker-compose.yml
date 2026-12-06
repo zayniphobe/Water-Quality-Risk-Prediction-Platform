@@ -1,29 +1,38 @@
+# Local integration stack: the API image, Prometheus and Grafana.
+#   1. Put an exported model in ./model (python -m src.registry export <version> --output model)
+#   2. Set GRAFANA_ADMIN_PASSWORD in your shell or in a .env file (never commit it)
+#   3. docker compose up -d --build
+# Ports are bound to 127.0.0.1 so nothing is reachable from the network.
 services:
   api:
     build:
       context: .
       dockerfile: docker/Dockerfile.api
+    image: water-api:local
+    # The model is baked into the image from ./model (see docker/Dockerfile.api).
     ports:
-      - "8000:8000"
-    environment:
-      WATER_MODEL_PATH: /models/model.joblib
-      WATER_MODEL_INFO: /models/model_info.json
-    volumes:
-      - ./artifacts/candidate:/models:ro
+      - "127.0.0.1:8000:8000"
+    restart: unless-stopped
   prometheus:
     image: prom/prometheus:v2.55.1
     ports:
-      - "9090:9090"
+      - "127.0.0.1:9090:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+    restart: unless-stopped
   grafana:
     image: grafana/grafana:11.4.0
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD before starting Grafana}
+      GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    restart: unless-stopped

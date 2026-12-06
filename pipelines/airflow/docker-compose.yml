@@ -1,0 +1,40 @@
+# Airflow 2.11 for the water_quality_training DAG, in Docker so it runs the
+# same way on Windows, macOS and Linux. It joins minikube's Docker network to
+# reach the Kubeflow Pipelines API through a NodePort.
+#
+#   docker compose -f pipelines/airflow/docker-compose.yml up -d --build
+#   UI: http://127.0.0.1:8081 (user admin; password printed by
+#   `docker compose -f pipelines/airflow/docker-compose.yml exec airflow cat standalone_admin_password.txt`)
+#
+# Required in your shell or a .env next to this file: WATER_CODE_VERSION, the
+# commit the training image was built from. See docs/orchestration.md.
+services:
+  airflow:
+    build:
+      context: ../..
+      dockerfile: docker/Dockerfile.airflow
+    image: water-airflow:local
+    command: standalone
+    environment:
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/water/pipelines/airflow/dags
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "True"
+      PYTHONPATH: /opt/water
+      PYTHONDONTWRITEBYTECODE: "1"
+      KFP_HOST: ${KFP_HOST:-http://192.168.49.2:31888}
+      WATER_SOURCE_URL: ${WATER_SOURCE_URL:-https://raw.githubusercontent.com/l1ly-yan/water-potability-repo/d32f98f3adc63bfca74597a4c082b87c59fd503b/water_potability.csv}
+      WATER_CODE_VERSION: ${WATER_CODE_VERSION:?set WATER_CODE_VERSION to the training image commit}
+      WATER_CLUSTER_MLFLOW_URI: ${WATER_CLUSTER_MLFLOW_URI:-http://mlflow.kubeflow.svc.cluster.local:5000}
+      WATER_SCHEDULE: ${WATER_SCHEDULE:-0 6 * * *}
+    volumes:
+      - ../../src:/opt/water/src:ro
+      - ../../pipelines:/opt/water/pipelines:ro
+      - ../../data/raw/water_potability.csv.dvc:/opt/water/data/raw/water_potability.csv.dvc:ro
+    ports:
+      - "127.0.0.1:8081:8080"
+    networks:
+      - minikube
+
+networks:
+  minikube:
+    external: true

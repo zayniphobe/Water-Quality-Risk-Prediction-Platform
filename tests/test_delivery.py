@@ -45,13 +45,27 @@ def test_aws_template_limits_the_task_and_sets_a_budget():
 def test_deploy_workflow_waits_for_approval():
     deploy = read(".github/workflows/deploy.yml")
     assert "workflow_dispatch" in deploy
-    assert "python -m src.promotion" in deploy
+    assert "model_version" in deploy
+    assert "python -m src.registry decide" in deploy
+    assert "python -m src.registry export" in deploy
+    assert "python -m src.registry mark-deployed" in deploy
     assert "secrets.AWS_ROLE_ARN" in deploy
     assert "needs: gate" in deploy
+    assert "environment: production" in deploy
+    assert deploy.index("src.registry decide") < deploy.index("push: true")
     ci = read(".github/workflows/ci.yml")
     assert "workflow_call" in ci
     assert "pip_audit -r requirements_serving.txt" in ci
     assert "push: false" in ci
+
+
+def test_image_build_waits_for_tests_and_scan():
+    ci = read(".github/workflows/ci.yml")
+    assert "needs: [test, scan]" in ci
+    assert "scripts.smoke_model" in ci
+    dockerfile = read("docker/Dockerfile.api")
+    assert "COPY model /models" in dockerfile
+    assert "hostPath" not in read("k8s/api-deployment.yaml")
 
 
 def test_bento_service_parses_and_reuses_the_api_scorer():
@@ -67,3 +81,35 @@ def test_drift_task_continues_when_no_batch_is_configured():
     assert "WATER_DRIFT_BATCH" in source
     assert "continuing scheduled retrain" in source
     assert "gate_on_drift(ingest_and_validate())" in source
+
+
+def test_dashboard_uses_the_provisioned_datasource():
+    import json
+
+    import yaml
+
+    datasources = yaml.safe_load(read("monitoring/grafana/provisioning/datasources/datasource.yml"))
+    uids = {source["uid"] for source in datasources["datasources"]}
+    board = json.loads(read("monitoring/grafana/dashboards/water.json"))
+    assert {panel["datasource"]["uid"] for panel in board["panels"]} <= uids
+    rules = yaml.safe_load(read("monitoring/grafana/provisioning/alerting/rules.yml"))
+    rule = rules["groups"][0]["rules"][0]
+    assert rule["data"][0]["datasourceUid"] in uids
+    assert "water_api_requests_total" in rule["data"][0]["model"]["expr"]
+
+
+def test_compose_binds_localhost_and_requires_a_grafana_password():
+    compose = read("docker-compose.yml")
+    for port in ("8000:8000", "9090:9090", "3000:3000"):
+        assert f'"127.0.0.1:{port}"' in compose
+    assert "GRAFANA_ADMIN_PASSWORD:?" in compose
+
+
+def test_slow_model_load_is_covered_by_a_startup_probe():
+    import yaml
+
+    deployment = yaml.safe_load(read("k8s/api-deployment.yaml"))
+    container = deployment["spec"]["template"]["spec"]["containers"][0]
+    startup = container["startupProbe"]
+    assert startup["periodSeconds"] * startup["failureThreshold"] >= 60
+    assert container["livenessProbe"]["timeoutSeconds"] >= 2
