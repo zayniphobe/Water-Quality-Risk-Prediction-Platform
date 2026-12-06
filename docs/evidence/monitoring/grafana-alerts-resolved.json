@@ -1,0 +1,21 @@
+{
+    "status": "success",
+    "data": {
+        "alerts": [
+            {
+                "labels": {
+                    "alertname": "Water API prediction error rate above 20%",
+                    "grafana_folder": "Water quality",
+                    "severity": "warning"
+                },
+                "annotations": {
+                    "runbook": "See monitoring/README.md, \"Investigating an alert\".",
+                    "summary": "More than 20 percent of prediction requests are failing"
+                },
+                "state": "Normal",
+                "activeAt": "2026-12-06T09:35:20Z",
+                "value": ""
+            }
+        ]
+    }
+}
