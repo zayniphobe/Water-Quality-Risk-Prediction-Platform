@@ -8,7 +8,14 @@ from pathlib import Path
 import joblib
 import pandas as pd
 from flask import Flask, jsonify, request
-from prometheus_client import CollectorRegistry, Counter, Histogram, generate_latest
+from prometheus_client import (
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    Histogram,
+    ProcessCollector,
+    generate_latest,
+)
 
 from src.data import OPTIONAL
 
@@ -59,6 +66,13 @@ def score_request(model, info, payload):
     }
 
 
+def rejection_reason(error):
+    # A fixed set of label values: field names come from the client and would
+    # otherwise create unbounded metric series.
+    first = str(error).split(" ", 1)[0]
+    return first if first in {"missing", "invalid", "unexpected"} else "body"
+
+
 def metadata(info):
     return {
         "model_name": info["model_name"],
@@ -86,6 +100,22 @@ def create_app(model_path=None, info_path=None):
         "water_prediction_latency_seconds", "Time to score one prediction",
         registry=registry,
     )
+    rejected = Counter(
+        "water_invalid_requests_total", "Prediction requests that failed input validation",
+        ["reason"], registry=registry,
+    )
+    outcomes = Counter(
+        "water_predictions_total", "Scored predictions by flag and model version",
+        ["risk_flag", "model_version"], registry=registry,
+    )
+    Gauge(
+        "water_model_info", "Model currently loaded by this process",
+        ["model_name", "model_version", "approval_status"], registry=registry,
+    ).labels(
+        info.get("model_name", ""), str(info.get("model_version", "")),
+        info.get("approval_status", ""),
+    ).set(1)
+    ProcessCollector(registry=registry)
     app = Flask(__name__)
     app.config["MODEL_INFO"] = info
 
@@ -116,7 +146,9 @@ def create_app(model_path=None, info_path=None):
         try:
             body = score_request(model, info, payload)
         except ValueError as error:
+            rejected.labels(rejection_reason(error)).inc()
             return finish("predict", 400, {"error": str(error)}, started)
+        outcomes.labels(str(body["risk_flag"]).lower(), str(body["model_version"])).inc()
         return finish("predict", 200, body, started)
 
     @app.get("/metrics")

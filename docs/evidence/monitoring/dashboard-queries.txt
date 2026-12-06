@@ -1,0 +1,39 @@
+Each dashboard panel query run through Grafana's datasource proxy (last 15 minutes)
+
+[API up] up{job="water-api"}
+    {'__name__': 'up', 'instance': 'api:8000', 'job': 'water-api'} = 1
+
+[Loaded model] water_model_info
+    {'__name__': 'water_model_info', 'approval_status': 'approved', 'instance': 'api:8000', 'job': 'water-api', 'model_name': 'water_quality_risk', 'model_version': '1'} = 1
+
+[Prediction error ratio (5m)] sum(rate(water_api_requests_total{endpoint="predict",status=~"4..|5.."}[5m])) / clamp_min(sum(rate(water_api_requests_total{endpoint="predict"}[5m])), 0.001)
+     = 0.4956
+
+[Predictions in the last hour] sum(increase(water_predictions_total[1h]))
+     = 1050.5229
+
+[Requests per second by endpoint and status] sum by (endpoint, status) (rate(water_api_requests_total[1m]))
+    {'endpoint': 'health', 'status': '200'} = 0.0444
+    {'endpoint': 'metrics', 'status': '200'} = 0.0667
+    {'endpoint': 'predict', 'status': '200'} = 0
+    {'endpoint': 'predict', 'status': '400'} = 0
+
+[Prediction latency] histogram_quantile(0.5, sum by (le) (rate(water_prediction_latency_seconds_bucket[5m])))
+     = 0.0107
+
+[Prediction latency] histogram_quantile(0.95, sum by (le) (rate(water_prediction_latency_seconds_bucket[5m])))
+     = 0.0873
+
+[Data-quality rejections by reason] sum by (reason) (rate(water_invalid_requests_total[1m]))
+    {'reason': 'missing'} = 0
+
+[Predictions by risk flag and model version] sum by (risk_flag, model_version) (rate(water_predictions_total[1m]))
+    {'model_version': '1', 'risk_flag': 'true'} = 0
+    {'model_version': '1', 'risk_flag': 'false'} = 0
+
+[API process memory] process_resident_memory_bytes{job="water-api"}
+    {'__name__': 'process_resident_memory_bytes', 'instance': 'api:8000', 'job': 'water-api'} = 192872448
+
+[API process CPU] rate(process_cpu_seconds_total{job="water-api"}[1m])
+    {'instance': 'api:8000', 'job': 'water-api'} = 0.0002
+

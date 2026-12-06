@@ -1,0 +1,24 @@
+$ python -m src.registry status
+v1  gate=passed  approval=pending_review  image=-  aliases=-
+[exit 0]
+
+$ python -m src.registry decide 1
+hold: reviewer has not approved this version (candidate v1, champion vnone)
+[exit 1]
+
+$ python -m src.registry approve 1 --reviewer local-demo
+approved water_quality_risk version 1 for local-demo
+[exit 0]
+
+$ python -m src.registry decide 1
+promote: gates passed and the reviewer approved the version (candidate v1, champion vnone)
+[exit 0]
+
+$ python -m src.registry export 1 --output model
+exported water_quality_risk version 1 to model
+[exit 0]
+
+$ python -m src.registry status
+v1  gate=passed  approval=approved  image=-  aliases=-
+[exit 0]
+

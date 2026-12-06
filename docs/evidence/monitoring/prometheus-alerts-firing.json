@@ -1,0 +1,20 @@
+{
+    "status": "success",
+    "data": {
+        "alerts": [
+            {
+                "labels": {
+                    "alertname": "WaterApiErrorRate",
+                    "severity": "warning"
+                },
+                "annotations": {
+                    "description": "Check water_invalid_requests_total by reason. Many \"missing\" or \"invalid\" rejections point at an upstream data-quality change: run the drift check on the latest batch before retraining. 5xx errors point at the service: check the container log and model version.",
+                    "summary": "More than 20 percent of prediction requests are failing"
+                },
+                "state": "firing",
+                "activeAt": "2026-12-06T09:27:10.08808803Z",
+                "value": "5.021758050478677e-01"
+            }
+        ]
+    }
+}

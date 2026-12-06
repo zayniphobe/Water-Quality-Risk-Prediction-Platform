@@ -35,7 +35,7 @@ def configuration(path):
 
 
 def split_dataset(source, output, config):
-    with TemporaryDirectory() as directory:
+    with TemporaryDirectory(ignore_cleanup_errors=True) as directory:
         history = historical_features(open_store(source, directory), source)
     labels = 1 - history[LABEL].astype(int)
     data = history[list(FEATURES)].assign(risk=labels)

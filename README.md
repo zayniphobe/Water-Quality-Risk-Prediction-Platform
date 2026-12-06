@@ -10,13 +10,13 @@ course demonstration. Water safety decisions require accredited testing.
 DVC and DagsHub, model training, tuning, evaluation, MLflow, the training
 workflow in Airflow and Kubeflow, the local Flask API in `src/api.py`, and the
 source for the serving and deployment files listed below. Owns the tests for
-these components. GitHub Actions has not been pushed, and the containers,
-cluster, and AWS stack have not been run.
+these components. The current status of every part is in
+[What has been run](#what-has-been-run).
 
 **Member 2, Anas Waheed (23L-2610):** Assigned BentoML, Docker Compose, the
 remote Actions run, AWS, Kubernetes inference, and Prometheus, Grafana and
-CloudWatch. He has no commits. The files for those parts are in this checkout
-so the design can be read. They were not executed.
+CloudWatch. He has no commits. The files for those parts are in this checkout.
+Which of them have been run is listed in [What has been run](#what-has-been-run).
 
 Both members review the shared interface, integrate the system, assemble the
 report and take part in the demonstration.
@@ -127,33 +127,48 @@ GitHub settings the deploy needs (names only):
 | Secret | `MLFLOW_TRACKING_USERNAME`, `MLFLOW_TRACKING_PASSWORD`, `AWS_ROLE_ARN` |
 | Environment | `production`, with required reviewers |
 
-## Files that are written and have not been run
+## Docker Compose, monitoring and Kubernetes
 
-These files are in the tree. This machine did not build the API image, start
-Compose, apply the Kubernetes manifests, package a Bento, or create AWS
-resources.
+```sh
+echo "GRAFANA_ADMIN_PASSWORD=<choose one>" > .env    # git-ignored
+docker compose up -d --build                         # API :8000, Prometheus :9090, Grafana :3000
+python -m scripts.traffic --minutes 5 --error-share 0.5   # drives the error-rate alert
+```
+
+[monitoring/README.md](monitoring/README.md) covers the metrics, the
+dashboard, the alerts and how to investigate one.
+[k8s/README.md](k8s/README.md) covers the minikube deployment, the probes, the
+failure and scaling demonstration, load balancing, and the limitations.
+
+## What has been run
+
+| Part | Status | Evidence |
+| --- | --- | --- |
+| Training, Feast, MLflow registration | Run locally and in the training container | `docs/evidence/`, report figures |
+| Registry approve, decide, export | Run on version 1 (local MLflow) | `docs/evidence/registry/lifecycle.txt` |
+| CI: lint, tests, `pip-audit`, image build and smoke test | Runs on every push and pull request | GitHub Actions |
+| API image and Docker Compose (API, Prometheus, Grafana) | Run locally | `docs/evidence/monitoring/` |
+| Prometheus scrape, Grafana dashboard, alert firing and resolving | Run locally | `docs/evidence/monitoring/` |
+| Kubernetes: 2 replicas, probes, restart, replacement, scaling | Run on minikube | `docs/evidence/kubernetes/demo.txt` |
+| Airflow → Kubeflow on a cluster | Not yet run end to end | |
+| BentoML packaging | Not yet run | |
+| AWS (ECR, Fargate, CloudWatch, budget) and `deploy.yml` | Not yet run; needs the AWS account set up | |
+| Drift-triggered retraining, feedback labels, rollback demo | Not yet run | |
 
 | Path | What it is |
 | --- | --- |
 | `docker/Dockerfile.api` | API image. The model is copied in from `model/`. |
-| `docker-compose.yml` | API, Prometheus, and Grafana. |
+| `docker-compose.yml` | API, Prometheus, and Grafana, on localhost only. |
 | `serving/service.py`, `bentofile.yaml` | BentoML wrapper around the same scorer. |
-| `k8s/api-deployment.yaml`, `k8s/api-service.yaml` | Two replicas, `/health` probes, Service port 80. |
-| `monitoring/` | Prometheus scrape, error-rate and latency alerts, Grafana dashboard. |
+| `k8s/` | Namespace, two-replica Deployment with startup, readiness and liveness probes, Service on port 80. |
+| `monitoring/` | Prometheus scrape and alerts, Grafana datasource, dashboard and alert rule. |
+| `scripts/traffic.py` | Healthy or degraded prediction traffic for the monitoring demonstration. |
 | `src/drift.py` | Missingness and mean-shift check. Used by the Airflow task when `WATER_DRIFT_BATCH` is set. |
-| `src/promotion.py` | Hold, reject, or promote. The saved model is `pending_review`, so the command exits 1. |
+| `src/registry.py`, `src/promotion.py` | Approval, promotion decision, export, champion alias and rollback. |
 | `scripts/rollback.sh` | `kubectl rollout undo`, and an ECS task-definition rollback when those variables are set. |
 | `infra/aws/stack.yml` | ECR, CloudWatch log group, Fargate task at 256 CPU and 512 MiB, budget alarm. |
 | `.github/workflows/ci.yml` | Lint, pytest, `pip-audit` on `requirements_serving.txt`. The API image is built only after both pass, then started and smoke-tested with a throwaway model. |
 | `.github/workflows/deploy.yml` | Manual deploy of one registry version. `src.registry decide` runs before any push to ECR. |
-
-```sh
-python -m pytest -q tests/test_drift.py tests/test_promotion.py tests/test_delivery.py tests/test_api.py
-python -m src.promotion artifacts/candidate/model_info.json
-```
-
-The promotion command is expected to print `hold` and exit 1 while the
-registry tag remains `pending_review`.
 
 See [dataset notes](docs/dataset.md) for the source and feature definitions,
 and [the training handoff](docs/training.md) for DagsHub, version recovery,

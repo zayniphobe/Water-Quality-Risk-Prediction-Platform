@@ -69,7 +69,7 @@ def main():
     write_source(args.raw, args.source)
     print(f"wrote feature source to {args.source}")
     if args.demo:
-        with TemporaryDirectory() as directory:
+        with TemporaryDirectory(ignore_cleanup_errors=True) as directory:
             store = open_store(args.source, directory)
             history = historical_features(store, args.source)
             print(f"offline retrieval: {len(history)} samples")
