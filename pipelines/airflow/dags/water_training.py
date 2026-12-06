@@ -68,14 +68,16 @@ def water_quality_training():
         return result.run_id
 
     @task
-    def wait_for_pipeline(run_id):
+    def wait_for_pipeline(kfp_run_id):
+        # The argument is not called run_id: Airflow reserves that name for
+        # its own context and refuses to start the task.
         import kfp
 
         client = kfp.Client(host=os.environ["KFP_HOST"])
-        result = client.wait_for_run_completion(run_id, timeout=3600)
+        result = client.wait_for_run_completion(kfp_run_id, timeout=3600)
         if str(result.state).upper() != "SUCCEEDED":
-            raise RuntimeError(f"kubeflow run {run_id} finished in state {result.state}")
-        print(f"kubeflow run {run_id} succeeded")
+            raise RuntimeError(f"kubeflow run {kfp_run_id} finished in state {result.state}")
+        print(f"kubeflow run {kfp_run_id} succeeded")
 
     wait_for_pipeline(submit_pipeline(gate_on_drift(ingest_and_validate())))
 

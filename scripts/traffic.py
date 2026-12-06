@@ -12,7 +12,7 @@ import csv
 import json
 import random
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from src.data import FEATURES, OPTIONAL
@@ -31,6 +31,8 @@ def post(url, body):
             return response.status
     except HTTPError as error:
         return error.code
+    except (TimeoutError, URLError, ConnectionError):
+        return "no_response"
 
 
 def main():

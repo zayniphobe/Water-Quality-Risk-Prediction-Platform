@@ -1,0 +1,36 @@
+# Airflow -> Kubeflow end-to-end run on minikube (2026-12-06T11:08:48Z)
+
+## Airflow DAG run (scheduled)
+dag_id                  execution_date             task_id              state    start_date                        end_date
+water_quality_training  2026-12-05T06:00:00+00:00  ingest_and_validate  success  2026-12-06T10:53:44.133070+00:00  2026-12-06T10:53:54.943592+00:00
+water_quality_training  2026-12-05T06:00:00+00:00  gate_on_drift        success  2026-12-06T10:54:26.837567+00:00  2026-12-06T10:54:27.948935+00:00
+water_quality_training  2026-12-05T06:00:00+00:00  submit_pipeline      success  2026-12-06T10:55:01.375627+00:00  2026-12-06T10:55:03.725161+00:00
+water_quality_training  2026-12-05T06:00:00+00:00  wait_for_pipeline    success  2026-12-06T10:58:09.656477+00:00  2026-12-06T11:08:12.258758+00:00
+
+## Kubeflow workflow
+NAME                           STATUS      AGE   MESSAGE
+water-quality-training-kf5k4   Succeeded   14m   
+
+## Kubeflow step pods
+water-quality-training-kf5k4-retry-system-container-impl-1367723157 Completed
+water-quality-training-kf5k4-retry-system-container-impl-2741754059 Completed
+water-quality-training-kf5k4-retry-system-container-impl-3382065012 Completed
+water-quality-training-kf5k4-system-container-driver-1097962697 Completed
+water-quality-training-kf5k4-system-container-driver-128846982 Completed
+water-quality-training-kf5k4-system-container-driver-419159447 Completed
+water-quality-training-kf5k4-system-container-driver-958943880 Completed
+water-quality-training-kf5k4-system-container-impl-459548886 Completed
+water-quality-training-kf5k4-system-dag-driver-1205251161 Completed
+water-quality-training-kf5k4-system-dag-driver-1218589755 Completed
+water-quality-training-kf5k4-system-dag-driver-1381048760 Completed
+water-quality-training-kf5k4-system-dag-driver-3171393368 Completed
+
+## Kubeflow step logs (key lines)
+test roc auc 0.677, risk recall 0.890
+quality gate: passed
+split rows: train 1965, validation 655, test 656
+logistic_regression: validation roc auc 0.499
+random_forest: validation roc auc 0.659
+Successfully registered model 'water_quality_risk'.
+Created version '1' of model 'water_quality_risk'.
+registered water_quality_risk version 1, pending review
