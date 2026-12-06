@@ -35,6 +35,22 @@ def water_quality_training():
         print(f"validated dataset {sha256}")
         return {"source": source, "sha256": sha256, "dvc_version": data_version}
 
+    @task
+    def gate_on_drift(data):
+        batch = os.environ.get("WATER_DRIFT_BATCH")
+        reference = os.environ.get("WATER_DRIFT_REFERENCE")
+        if not batch or not reference:
+            print("drift batch not configured; continuing scheduled retrain")
+            return data
+        import pandas as pd
+        from src.drift import assess
+
+        report = assess(pd.read_csv(reference), pd.read_csv(batch))
+        print(report["alerts"])
+        if report["drifted"]:
+            raise RuntimeError("drift gate closed: " + "; ".join(report["alerts"]))
+        return data
+
     @task(retries=0)
     def submit_pipeline(data):
         import kfp
@@ -61,7 +77,7 @@ def water_quality_training():
             raise RuntimeError(f"kubeflow run {run_id} finished in state {result.state}")
         print(f"kubeflow run {run_id} succeeded")
 
-    wait_for_pipeline(submit_pipeline(ingest_and_validate()))
+    wait_for_pipeline(submit_pipeline(gate_on_drift(ingest_and_validate())))
 
 
 dag = water_quality_training()

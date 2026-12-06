@@ -1,0 +1,9 @@
+service: serving.service:WaterQualityService
+include:
+  - serving/**
+  - src/**
+  - configs/**
+labels:
+  project: water-quality-risk
+python:
+  requirements_txt: requirements_serving.txt

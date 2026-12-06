@@ -1,0 +1,66 @@
+name: deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  quality:
+    uses: ./.github/workflows/ci.yml
+
+  gate:
+    needs: quality
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Refuse an unapproved model
+        run: python -m src.promotion artifacts/candidate/model_info.json
+
+  publish:
+    needs: gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure AWS with a short-lived role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - name: Create the stack at zero tasks so the registry exists
+        run: |
+          aws cloudformation deploy \
+            --template-file infra/aws/stack.yml \
+            --stack-name water-quality-api \
+            --parameter-overrides \
+              ImageTag=${{ github.sha }} \
+              DesiredCount=0 \
+              AllowedCidr=${{ vars.ALLOWED_CIDR }} \
+              BudgetEmail=${{ vars.BUDGET_EMAIL }} \
+            --capabilities CAPABILITY_IAM
+      - name: Log in to ECR
+        id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - name: Publish the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile.api
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/water-api:${{ github.sha }}
+      - name: Start one task from the approved image
+        run: |
+          aws cloudformation deploy \
+            --template-file infra/aws/stack.yml \
+            --stack-name water-quality-api \
+            --parameter-overrides \
+              ImageTag=${{ github.sha }} \
+              DesiredCount=1 \
+              AllowedCidr=${{ vars.ALLOWED_CIDR }} \
+              BudgetEmail=${{ vars.BUDGET_EMAIL }} \
+            --capabilities CAPABILITY_IAM

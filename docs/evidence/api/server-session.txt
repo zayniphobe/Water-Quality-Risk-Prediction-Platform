@@ -1,0 +1,10 @@
+random@randoms-MacBook-Pro Water-Quality-Risk-Prediction-Platform % PYTHONPATH="$PWD" .venv/bin/gunicorn -b 127.0.0.1:8000 --workers 1 'src.api:create_app()'
+[2026-12-06 13:09:05 +0500] [43583] [INFO] Starting gunicorn 23.0.0
+[2026-12-06 13:09:05 +0500] [43583] [INFO] Listening at: http://127.0.0.1:8000 (43583)
+[2026-12-06 13:09:05 +0500] [43583] [INFO] Using worker: sync
+[2026-12-06 13:09:05 +0500] [43584] [INFO] Booting worker with pid: 43584
+127.0.0.1 - - [06/Dec/2026:13:09:58 +0500] "GET /health HTTP/1.1" 200 16 "-" "curl/8.7.1"
+127.0.0.1 - - [06/Dec/2026:13:09:58 +0500] "GET /model-info HTTP/1.1" 200 452 "-" "curl/8.7.1"
+127.0.0.1 - - [06/Dec/2026:13:09:58 +0500] "POST /predict HTTP/1.1" 200 124 "-" "curl/8.7.1"
+127.0.0.1 - - [06/Dec/2026:13:09:58 +0500] "POST /predict HTTP/1.1" 400 35 "-" "curl/8.7.1"
+127.0.0.1 - - [06/Dec/2026:13:09:58 +0500] "GET /metrics HTTP/1.1" 200 2179 "-" "curl/8.7.1"

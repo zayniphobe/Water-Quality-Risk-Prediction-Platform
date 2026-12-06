@@ -1,0 +1,12 @@
+FROM python:3.11-slim
+WORKDIR /opt/water
+ENV PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
+COPY requirements_serving.txt .
+RUN pip install --no-cache-dir --no-compile -r requirements_serving.txt
+COPY src src
+COPY serving serving
+COPY configs configs
+ENV WATER_MODEL_PATH=/models/model.joblib WATER_MODEL_INFO=/models/model_info.json
+EXPOSE 8000
+USER nobody
+CMD ["gunicorn", "-b", "0.0.0.0:8000", "--workers", "1", "src.api:create_app()"]

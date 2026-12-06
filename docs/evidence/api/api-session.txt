@@ -1,0 +1,50 @@
+random@randoms-MacBook-Pro Water-Quality-Risk-Prediction-Platform % curl -sS http://127.0.0.1:8000/health
+{"status":"ok"}
+
+
+random@randoms-MacBook-Pro Water-Quality-Risk-Prediction-Platform % curl -sS http://127.0.0.1:8000/model-info | python3 -m json.tool
+{
+    "approval_status": "pending_review",
+    "code_version": "3148cc4b673b0b6ca77831df19e97268461193c8",
+    "dataset_sha256": "904004bde729bfe3d2e195f46343bceead09e32a0eb95bb8184e7e20e029b2bf",
+    "dvc_version": "a5eeae83d792e40da6c2f9e1eab945fc",
+    "features": [
+        "ph",
+        "Hardness",
+        "Solids",
+        "Chloramines",
+        "Sulfate",
+        "Conductivity",
+        "Organic_carbon",
+        "Trihalomethanes",
+        "Turbidity"
+    ],
+    "model_name": "water_quality_risk",
+    "model_version": 2,
+    "risk_threshold": 0.5,
+    "selected": "random_forest"
+}
+
+random@randoms-MacBook-Pro Water-Quality-Risk-Prediction-Platform % curl -sS -H 'Content-Type: application/json' --data @docs/evidence/api/predict.json http://127.0.0.1:8000/predict | python3 -m json.tool
+{
+    "model_name": "water_quality_risk",
+    "model_version": 2,
+    "risk_flag": true,
+    "risk_score": 0.7036421675517172,
+    "risk_threshold": 0.5
+}
+
+random@randoms-MacBook-Pro Water-Quality-Risk-Prediction-Platform % curl -sS -w '\nHTTP %{http_code}\n' -H 'Content-Type: application/json' -d '{"ph":7.0}' http://127.0.0.1:8000/predict
+{"error":"missing field Hardness"}
+
+HTTP 400
+
+random@randoms-MacBook-Pro Water-Quality-Risk-Prediction-Platform % curl -sS http://127.0.0.1:8000/metrics | grep -E 'water_api_requests_total\{|water_prediction_latency_seconds_(count|sum)'
+water_api_requests_total{endpoint="health",status="200"} 1.0
+water_api_requests_total{endpoint="model-info",status="200"} 1.0
+water_api_requests_total{endpoint="predict",status="200"} 1.0
+water_api_requests_total{endpoint="predict",status="400"} 1.0
+water_api_requests_total{endpoint="metrics",status="200"} 1.0
+water_prediction_latency_seconds_count 2.0
+water_prediction_latency_seconds_sum 0.01501866699254606
+

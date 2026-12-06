@@ -1,0 +1,4 @@
+[2026-12-06 13:09:05 +0500] [43583] [INFO] Starting gunicorn 23.0.0
+[2026-12-06 13:09:05 +0500] [43583] [INFO] Listening at: http://127.0.0.1:8000 (43583)
+[2026-12-06 13:09:05 +0500] [43583] [INFO] Using worker: sync
+[2026-12-06 13:09:05 +0500] [43584] [INFO] Booting worker with pid: 43584
