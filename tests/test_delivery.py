@@ -45,13 +45,27 @@ def test_aws_template_limits_the_task_and_sets_a_budget():
 def test_deploy_workflow_waits_for_approval():
     deploy = read(".github/workflows/deploy.yml")
     assert "workflow_dispatch" in deploy
-    assert "python -m src.promotion" in deploy
+    assert "model_version" in deploy
+    assert "python -m src.registry decide" in deploy
+    assert "python -m src.registry export" in deploy
+    assert "python -m src.registry mark-deployed" in deploy
     assert "secrets.AWS_ROLE_ARN" in deploy
     assert "needs: gate" in deploy
+    assert "environment: production" in deploy
+    assert deploy.index("src.registry decide") < deploy.index("push: true")
     ci = read(".github/workflows/ci.yml")
     assert "workflow_call" in ci
     assert "pip_audit -r requirements_serving.txt" in ci
     assert "push: false" in ci
+
+
+def test_image_build_waits_for_tests_and_scan():
+    ci = read(".github/workflows/ci.yml")
+    assert "needs: [test, scan]" in ci
+    assert "scripts.smoke_model" in ci
+    dockerfile = read("docker/Dockerfile.api")
+    assert "COPY model /models" in dockerfile
+    assert "hostPath" not in read("k8s/api-deployment.yaml")
 
 
 def test_bento_service_parses_and_reuses_the_api_scorer():

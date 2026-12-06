@@ -32,15 +32,42 @@ jobs:
           python -m pip install pip-audit==2.9.0
           python -m pip_audit -r requirements_serving.txt
 
+  # The image is only built once both the tests and the security scan pass.
   api-image:
-    needs: test
+    needs: [test, scan]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Write a throwaway model for the smoke test
+        run: |
+          python -m pip install numpy==1.26.4 pandas==2.2.3 scikit-learn==1.6.1
+          python -m scripts.smoke_model model
       - uses: docker/setup-buildx-action@v3
       - uses: docker/build-push-action@v6
         with:
           context: .
           file: docker/Dockerfile.api
           push: false
+          load: true
           tags: water-api:ci
+      - name: Smoke test the container
+        run: |
+          docker run -d --name water-api -p 8000:8000 water-api:ci
+          for attempt in $(seq 1 20); do
+            curl -fsS http://127.0.0.1:8000/health && break
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8000/model-info
+          curl -fsS -X POST http://127.0.0.1:8000/predict \
+            -H 'Content-Type: application/json' \
+            -d '{"ph": 7.0, "Hardness": 200, "Solids": 20000, "Chloramines": 7, "Sulfate": null, "Conductivity": 400, "Organic_carbon": 14, "Trihalomethanes": 66, "Turbidity": 4}'
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8000/predict \
+            -H 'Content-Type: application/json' -d '{"ph": 7.0}')
+          test "$status" = 400
+          curl -fsS http://127.0.0.1:8000/metrics | grep water_api_requests_total
+      - name: Container log
+        if: always()
+        run: docker logs water-api || true

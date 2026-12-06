@@ -134,24 +134,31 @@ includes the learned imputer and the fitted classifier.
 
 A reviewer must compare the candidate with the currently deployed version
 on the same evaluation set, check the gate and record approval in the
-registry. The saved version stays `pending_review`. The local Flask API in
+registry with `python -m src.registry approve <version> --reviewer <name>`.
+`python -m src.registry decide <version>` then repeats the gate, checks the
+approval, and compares the held-out ROC AUC with the `champion` alias, which
+marks the deployed version. A new version stays `pending_review` until
+approved. The local Flask API in
 `src/api.py` loads that candidate, validates the nine fields, and records the
 model version and request latency at `GET /metrics` without writing the
 measurements to the log.
 
 `serving/service.py` wraps that same scorer for BentoML. `docker/Dockerfile.api`
-and `docker-compose.yml` define the API image beside Prometheus and Grafana.
+copies the exported model from `model/` into the image, and
+`docker-compose.yml` runs that image beside Prometheus and Grafana.
 `k8s/api-deployment.yaml` asks for two replicas and HTTP probes on `/health`.
 `infra/aws/stack.yml` is the CloudFormation stack for ECR, a 14-day CloudWatch
 log group, one small Fargate task, and a monthly budget alarm. None of those
 were started here: no image build, no `kubectl apply`, and no AWS account.
 
-`.github/workflows/ci.yml` lints, tests, runs `pip-audit` on
-`requirements_serving.txt`, and builds the API image with `push: false`.
-`.github/workflows/deploy.yml` is manual. Its gate runs
-`python -m src.promotion`, which exits 1 while `approval_status` is
-`pending_review`, and only then assumes `secrets.AWS_ROLE_ARN`. The workflow
-file has not been pushed, so there is no remote Actions log.
+`.github/workflows/ci.yml` lints, tests and runs `pip-audit` on
+`requirements_serving.txt`. Only when both pass does it build the API image
+with a throwaway model and smoke-test the running container.
+`.github/workflows/deploy.yml` is manual and takes a registry version. It runs
+`python -m src.registry decide`, which exits 1 for a failing, unapproved or
+weaker version, exports the model, waits for a reviewer on the `production`
+environment, and only then assumes `secrets.AWS_ROLE_ARN`, pushes to ECR and
+updates Fargate. The last job moves `champion` to the deployed version.
 
 `src/drift.py` compares missingness and means with a reference batch.
 The Airflow task `gate_on_drift` prints a line and continues when

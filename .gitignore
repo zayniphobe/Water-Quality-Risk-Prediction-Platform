@@ -11,3 +11,4 @@ mlartifacts/
 .DS_Store
 .env
 .venv_orchestration/
+/model/

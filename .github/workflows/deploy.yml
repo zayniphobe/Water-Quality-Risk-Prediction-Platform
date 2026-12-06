@@ -1,11 +1,25 @@
 name: deploy
 
+# Manual: a person picks which registry version to ship. The workflow still
+# refuses anything that failed the quality gate, lacks reviewer approval, or
+# scores below the version that is currently deployed (the `champion` alias).
+
 on:
   workflow_dispatch:
+    inputs:
+      model_version:
+        description: MLflow registry version of water_quality_risk to deploy
+        required: true
 
 permissions:
   id-token: write
   contents: read
+
+env:
+  MLFLOW_TRACKING_URI: ${{ vars.MLFLOW_TRACKING_URI }}
+  MLFLOW_TRACKING_USERNAME: ${{ secrets.MLFLOW_TRACKING_USERNAME }}
+  MLFLOW_TRACKING_PASSWORD: ${{ secrets.MLFLOW_TRACKING_PASSWORD }}
+  IMAGE_TAG: ${{ github.sha }}-v${{ inputs.model_version }}
 
 jobs:
   quality:
@@ -19,26 +33,48 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Refuse an unapproved model
-        run: python -m src.promotion artifacts/candidate/model_info.json
+      - name: Install registry client
+        run: python -m pip install -r requirements_registry.txt
+      - name: Show the registry
+        run: python -m src.registry status
+      - name: Refuse a model that is unapproved, failing, or worse than the champion
+        run: python -m src.registry decide "${{ inputs.model_version }}"
+      - name: Export the approved model
+        run: python -m src.registry export "${{ inputs.model_version }}" --output model
+      - uses: actions/upload-artifact@v4
+        with:
+          name: approved-model
+          path: model/
+          retention-days: 7
 
   publish:
     needs: gate
     runs-on: ubuntu-latest
+    # Add required reviewers to this environment in the repository settings to
+    # get a manual approval click between the model gate and AWS.
+    environment: production
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: approved-model
+          path: model/
       - name: Configure AWS with a short-lived role
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
-      - name: Create the stack at zero tasks so the registry exists
+      - name: Create the stack at zero tasks on the first deploy so the registry exists
         run: |
+          if aws ecr describe-repositories --repository-names water-api >/dev/null 2>&1; then
+            echo "registry exists; the running service stays up until the new image is pushed"
+            exit 0
+          fi
           aws cloudformation deploy \
             --template-file infra/aws/stack.yml \
             --stack-name water-quality-api \
             --parameter-overrides \
-              ImageTag=${{ github.sha }} \
+              ImageTag="$IMAGE_TAG" \
               DesiredCount=0 \
               AllowedCidr=${{ vars.ALLOWED_CIDR }} \
               BudgetEmail=${{ vars.BUDGET_EMAIL }} \
@@ -46,21 +82,43 @@ jobs:
       - name: Log in to ECR
         id: ecr
         uses: aws-actions/amazon-ecr-login@v2
-      - name: Publish the API image
+      - name: Publish the API image with the approved model inside
         uses: docker/build-push-action@v6
         with:
           context: .
           file: docker/Dockerfile.api
           push: true
-          tags: ${{ steps.ecr.outputs.registry }}/water-api:${{ github.sha }}
+          tags: ${{ steps.ecr.outputs.registry }}/water-api:${{ env.IMAGE_TAG }}
       - name: Start one task from the approved image
         run: |
           aws cloudformation deploy \
             --template-file infra/aws/stack.yml \
             --stack-name water-quality-api \
             --parameter-overrides \
-              ImageTag=${{ github.sha }} \
+              ImageTag="$IMAGE_TAG" \
               DesiredCount=1 \
               AllowedCidr=${{ vars.ALLOWED_CIDR }} \
               BudgetEmail=${{ vars.BUDGET_EMAIL }} \
             --capabilities CAPABILITY_IAM
+          aws ecs wait services-stable --cluster water --services water-api
+      - name: Print the endpoint
+        run: |
+          task=$(aws ecs list-tasks --cluster water --service-name water-api --query 'taskArns[0]' --output text)
+          eni=$(aws ecs describe-tasks --cluster water --tasks "$task" \
+            --query "tasks[0].attachments[0].details[?name=='networkInterfaceId'].value" --output text)
+          ip=$(aws ec2 describe-network-interfaces --network-interface-ids "$eni" \
+            --query 'NetworkInterfaces[0].Association.PublicIp' --output text)
+          echo "Endpoint: http://$ip:8000 (reachable only from ${{ vars.ALLOWED_CIDR }})" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  record:
+    needs: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install registry client
+        run: python -m pip install -r requirements_registry.txt
+      - name: Make this version the champion
+        run: python -m src.registry mark-deployed "${{ inputs.model_version }}" --image-tag "$IMAGE_TAG"

@@ -46,12 +46,3 @@ spec:
               port: http
             initialDelaySeconds: 5
             periodSeconds: 10
-          volumeMounts:
-            - name: model
-              mountPath: /models
-              readOnly: true
-      volumes:
-        - name: model
-          hostPath:
-            path: /models/water
-            type: Directory

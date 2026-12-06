@@ -3,13 +3,9 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.api
+    # The model is baked into the image from ./model (see docker/Dockerfile.api).
     ports:
       - "8000:8000"
-    environment:
-      WATER_MODEL_PATH: /models/model.joblib
-      WATER_MODEL_INFO: /models/model_info.json
-    volumes:
-      - ./artifacts/candidate:/models:ro
   prometheus:
     image: prom/prometheus:v2.55.1
     ports:
